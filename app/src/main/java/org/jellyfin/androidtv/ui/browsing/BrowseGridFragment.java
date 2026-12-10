@@ -172,10 +172,10 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             sortOptions.put(5, new SortOption(getString(R.string.lbl_critic_rating), ItemSortBy.CRITIC_RATING, SortOrder.DESCENDING));
 
             if (isTvShows) {
-                sortOptions.put(6, new SortOption(getString(R.string.lbl_last_played), ItemSortBy.SERIES_DATE_PLAYED, SortOrder.DESCENDING));
+                sortOptions.put(6, new SortOption(getString(R.string.lbl_date_played), ItemSortBy.SERIES_DATE_PLAYED, SortOrder.DESCENDING));
                 sortOptions.put(7, new SortOption(getString(R.string.lbl_date_episode_added), ItemSortBy.DATE_LAST_CONTENT_ADDED, SortOrder.DESCENDING));
             } else {
-                sortOptions.put(6, new SortOption(getString(R.string.lbl_last_played), ItemSortBy.DATE_PLAYED, SortOrder.DESCENDING));
+                sortOptions.put(6, new SortOption(getString(R.string.lbl_date_played), ItemSortBy.DATE_PLAYED, SortOrder.DESCENDING));
                 if (mFolder.getCollectionType() == CollectionType.MOVIES) {
                     sortOptions.put(7, new SortOption(getString(R.string.lbl_runtime), ItemSortBy.RUNTIME, SortOrder.ASCENDING));
                 }
@@ -312,6 +312,15 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         return new SortOption(getString(R.string.lbl_bracket_unknown), ItemSortBy.SORT_NAME, SortOrder.ASCENDING);
     }
 
+    // JellyVin: a sort option in the given direction; picking the ticked sort again flips its direction.
+    private SortOption withOrder(SortOption option, SortOrder order) {
+        return new SortOption(option.name, option.value, order);
+    }
+
+    private static String orderArrow(SortOrder order) {
+        return SortOrder.DESCENDING.equals(order) ? " ↓" : " ↑";
+    }
+
     public void setStatusText(String folderName) {
         String text = getString(R.string.lbl_showing) + " ";
         FilterOptions filters = mAdapter.getFilters();
@@ -326,7 +335,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             text += " " + getString(R.string.lbl_starting_with) + " " + mAdapter.getStartLetter();
         }
 
-        text += " " + getString(R.string.lbl_from) + " '" + folderName + "' " + getString(R.string.lbl_sorted_by) + " " + getSortOption(mAdapter.getSortBy()).name;
+        text += " " + getString(R.string.lbl_from) + " '" + folderName + "' " + getString(R.string.lbl_sorted_by) + " " + getSortOption(mAdapter.getSortBy()).name + orderArrow(mAdapter.getSortOrder());
 
         binding.statusText.setText(text);
     }
@@ -702,7 +711,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             buildAdapter();
         }
 
-        mAdapter.setSortBy(getSortOption(libraryPreferences.get(LibraryPreferences.Companion.getSortBy())));
+        mAdapter.setSortBy(withOrder(getSortOption(libraryPreferences.get(LibraryPreferences.Companion.getSortBy())), libraryPreferences.get(LibraryPreferences.Companion.getSortOrder())));
         mAdapter.Retrieve();
     }
 
@@ -717,7 +726,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             libraryPreferences.set(LibraryPreferences.Companion.getFilterFavoritesOnly(), mAdapter.getFilters().isFavoriteOnly());
             libraryPreferences.set(LibraryPreferences.Companion.getFilterUnwatchedOnly(), mAdapter.getFilters().isUnwatchedOnly());
             libraryPreferences.set(LibraryPreferences.Companion.getSortBy(), mAdapter.getSortBy());
-            libraryPreferences.set(LibraryPreferences.Companion.getSortOrder(), getSortOption(mAdapter.getSortBy()).order);
+            libraryPreferences.set(LibraryPreferences.Companion.getSortOrder(), mAdapter.getSortOrder());
             return libraryPreferences.commit(continuation);
         });
     }
@@ -736,14 +745,21 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
                 //Create sort menu
                 PopupMenu sortMenu = new PopupMenu(getActivity(), binding.toolBar, Gravity.END);
                 for (Map.Entry<Integer, SortOption> entry : sortOptions.entrySet()) {
-                    MenuItem item = sortMenu.getMenu().add(0, entry.getKey(), entry.getKey(), entry.getValue().name);
-                    item.setChecked(entry.getValue().value.equals(libraryPreferences.get(LibraryPreferences.Companion.getSortBy())));
+                    boolean current = entry.getValue().value.equals(mAdapter.getSortBy());
+                    String title = entry.getValue().name + (current ? orderArrow(mAdapter.getSortOrder()) : "");
+                    MenuItem item = sortMenu.getMenu().add(0, entry.getKey(), entry.getKey(), title);
+                    item.setChecked(current);
                 }
                 sortMenu.getMenu().setGroupCheckable(0, true, true);
                 sortMenu.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
                     @Override
                     public boolean onMenuItemClick(MenuItem item) {
-                        mAdapter.setSortBy(Objects.requireNonNull(sortOptions.get(item.getItemId())));
+                        SortOption picked = Objects.requireNonNull(sortOptions.get(item.getItemId()));
+                        if (picked.value.equals(mAdapter.getSortBy())) {
+                            // Same sort picked again: flip between up and down.
+                            picked = withOrder(picked, SortOrder.DESCENDING.equals(mAdapter.getSortOrder()) ? SortOrder.ASCENDING : SortOrder.DESCENDING);
+                        }
+                        mAdapter.setSortBy(picked);
                         mAdapter.Retrieve();
                         item.setChecked(true);
                         updateDisplayPrefs();

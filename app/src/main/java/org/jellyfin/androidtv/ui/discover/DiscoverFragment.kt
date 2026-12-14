@@ -67,6 +67,7 @@ import kotlinx.serialization.json.Json
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.ui.base.CircularProgressIndicator
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
+import org.jellyfin.androidtv.ui.base.ProvideTextStyle
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.button.Button
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbar
@@ -235,45 +236,48 @@ class DiscoverFragment : Fragment() {
 			}
 		}
 
-		Box(modifier = Modifier.fillMaxSize()) {
-			Column(modifier = Modifier.fillMaxSize()) {
-				MainToolbar(MainToolbarActiveButton.Discover)
+		// Plain text has no colour of its own here; without this it falls back to black on the dark background
+		ProvideTextStyle(JellyfinTheme.typography.default.copy(color = JellyfinTheme.colorScheme.onBackground)) {
+			Box(modifier = Modifier.fillMaxSize()) {
+				Column(modifier = Modifier.fillMaxSize()) {
+					MainToolbar(MainToolbarActiveButton.Discover)
 
-				when (val s = state) {
-					LoadState.Loading -> Row(
-						verticalAlignment = Alignment.CenterVertically,
-						horizontalArrangement = Arrangement.spacedBy(16.dp),
-						modifier = Modifier.padding(48.dp),
-					) {
-						CircularProgressIndicator(modifier = Modifier.size(32.dp))
-						Text("Looking for movies and shows you don't have yet…", fontSize = 18.sp)
-					}
+					when (val s = state) {
+						LoadState.Loading -> Row(
+							verticalAlignment = Alignment.CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(16.dp),
+							modifier = Modifier.padding(48.dp),
+						) {
+							CircularProgressIndicator(modifier = Modifier.size(32.dp))
+							Text("Looking for movies and shows you don't have yet…", fontSize = 18.sp)
+						}
 
-					LoadState.Failed -> Text(
-						"Suggestions could not be loaded.",
-						fontSize = 18.sp,
-						modifier = Modifier.padding(48.dp),
-					)
+						LoadState.Failed -> Text(
+							"Suggestions could not be loaded.",
+							fontSize = 18.sp,
+							modifier = Modifier.padding(48.dp),
+						)
 
-					is LoadState.Loaded -> DiscoverRows(s.result) { item ->
-						sendState = SendState.Idle
-						selected = item
+						is LoadState.Loaded -> DiscoverRows(s.result) { item ->
+							sendState = SendState.Idle
+							selected = item
+						}
 					}
 				}
-			}
 
-			val item = selected
-			val loaded = state as? LoadState.Loaded
-			if (item != null) {
-				DiscoverDetails(
-					item = item,
-					canSendToPhone = loaded?.result?.canSendToPhone == true,
-					sendState = sendState,
-					onSend = { sendToPhone(item) },
-					onPlayTrailer = trailer?.let { t -> { playTrailer(t) } },
-					onHide = { reason -> hide(item, reason) },
-					onClose = { selected = null },
-				)
+				val item = selected
+				val loaded = state as? LoadState.Loaded
+				if (item != null) {
+					DiscoverDetails(
+						item = item,
+						canSendToPhone = loaded?.result?.canSendToPhone == true,
+						sendState = sendState,
+						onSend = { sendToPhone(item) },
+						onPlayTrailer = trailer?.let { t -> { playTrailer(t) } },
+						onHide = { reason -> hide(item, reason) },
+						onClose = { selected = null },
+					)
+				}
 			}
 		}
 	}

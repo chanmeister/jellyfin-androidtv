@@ -17,7 +17,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.jellyfin.androidtv.BuildConfig
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import kotlinx.coroutines.flow.filterNotNull
@@ -49,6 +55,7 @@ enum class MainToolbarActiveButton {
 	User,
 	Home,
 	Search,
+	Discover,
 
 	None,
 }
@@ -151,11 +158,26 @@ private fun MainToolbar(
 						colors = if (activeButton == MainToolbarActiveButton.Search) activeButtonColors else ButtonDefaults.colors(),
 						content = { Text(stringResource(R.string.lbl_search)) }
 					)
+					Button(
+						onClick = {
+							if (activeButton != MainToolbarActiveButton.Discover) {
+								navigationRepository.navigate(Destinations.discover)
+							}
+						},
+						colors = if (activeButton == MainToolbarActiveButton.Discover) activeButtonColors else ButtonDefaults.colors(),
+						content = { Text("Discover") }
+					)
 				}
 			}
 		},
 		end = {
 			ToolbarButtons {
+				Text(
+					text = remember { appVersionLabel() },
+					fontSize = 11.sp,
+					color = Color.White.copy(alpha = 0.6f),
+				)
+
 				IconButton(
 					onClick = { settingsViewModel.show() },
 				) {
@@ -169,4 +191,10 @@ private fun MainToolbar(
 			}
 		}
 	)
+}
+
+/** "JellyVin 0.20.2 · Dec 15 09:10": the version number alone is the same for every local build. */
+private fun appVersionLabel(): String {
+	val built = SimpleDateFormat("MMM d HH:mm", Locale.getDefault()).format(Date(BuildConfig.BUILD_TIME))
+	return "JellyVin ${BuildConfig.VERSION_NAME} · $built"
 }

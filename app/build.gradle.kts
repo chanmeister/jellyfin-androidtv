@@ -17,6 +17,9 @@ android {
 		applicationId = namespace
 		versionName = project.getVersionName()
 		versionCode = getVersionCode(versionName!!)
+
+		// Shown next to the settings icon, so the installed build can be told apart
+		buildConfigField("long", "BUILD_TIME", "${System.currentTimeMillis()}L")
 	}
 
 	buildFeatures {

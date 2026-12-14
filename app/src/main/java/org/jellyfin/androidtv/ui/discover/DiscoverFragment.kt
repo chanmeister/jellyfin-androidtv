@@ -105,6 +105,15 @@ data class DiscoverTrailer(
 
 private val json = Json { ignoreUnknownKeys = true }
 
+// The SDK's raw request blocks, and Android refuses network calls on the main thread
+private suspend fun ApiClient.requestOffMainThread(
+	method: HttpMethod,
+	pathTemplate: String,
+	queryParameters: Map<String, Any?> = emptyMap(),
+) = withContext(Dispatchers.IO) {
+	request(method = method, pathTemplate = pathTemplate, queryParameters = queryParameters)
+}
+
 private sealed interface LoadState {
 	data object Loading : LoadState
 	data object Failed : LoadState
@@ -132,7 +141,7 @@ class DiscoverFragment : Fragment() {
 			trailer = null
 			val item = selected ?: return@LaunchedEffect
 			trailer = try {
-				val raw = api.request(
+				val raw = api.requestOffMainThread(
 					method = HttpMethod.GET,
 					pathTemplate = "/Discover/Trailer",
 					queryParameters = mapOf("type" to item.type, "tmdbId" to item.tmdbId),
@@ -161,7 +170,7 @@ class DiscoverFragment : Fragment() {
 		LaunchedEffect(Unit) {
 			state = try {
 				val userId = userRepository.currentUser.value?.id
-				val raw = api.request(
+				val raw = api.requestOffMainThread(
 					method = HttpMethod.GET,
 					pathTemplate = "/Discover",
 					queryParameters = mapOf("userId" to userId?.toString()),
@@ -177,7 +186,7 @@ class DiscoverFragment : Fragment() {
 			sendState = SendState.Sending
 			scope.launch {
 				sendState = try {
-					api.request(
+					api.requestOffMainThread(
 						method = HttpMethod.POST,
 						pathTemplate = "/Discover/SendToPhone",
 						queryParameters = mapOf(
@@ -209,7 +218,7 @@ class DiscoverFragment : Fragment() {
 			selected = null
 			scope.launch {
 				try {
-					api.request(
+					api.requestOffMainThread(
 						method = HttpMethod.POST,
 						pathTemplate = "/Discover/Hidden",
 						queryParameters = mapOf(

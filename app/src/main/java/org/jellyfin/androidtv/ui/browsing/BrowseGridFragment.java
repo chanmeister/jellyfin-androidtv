@@ -233,6 +233,9 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         }
         mGridView.setHorizontalSpacing(mGridItemSpacingHorizontal);
         mGridView.setVerticalSpacing(mGridItemSpacingVertical);
+        // JellyVin: no add/remove/move animations. Leanback's layout pass that prepares them can ask for
+        // item -1 and crash when the list is refreshed, e.g. on going back to a library after playback.
+        mGridView.setItemAnimator(null);
         mGridView.setFocusable(true);
         mGridView.setOnUnhandledKeyListener(event -> BrowseGridFragmentHelperKt.moveGridFocus(mGridView, event));
         binding.rowsFragment.removeAllViews();

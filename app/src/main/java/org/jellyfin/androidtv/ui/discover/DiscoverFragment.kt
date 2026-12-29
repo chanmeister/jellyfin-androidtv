@@ -95,7 +95,6 @@ data class DiscoverResult(
 	@SerialName("ForYou") val forYou: List<DiscoverItem> = emptyList(),
 	@SerialName("TrendingMovies") val trendingMovies: List<DiscoverItem> = emptyList(),
 	@SerialName("TrendingShows") val trendingShows: List<DiscoverItem> = emptyList(),
-	@SerialName("CanSendToPhone") val canSendToPhone: Boolean = false,
 )
 
 @Serializable
@@ -121,8 +120,6 @@ private sealed interface LoadState {
 	data class Loaded(val result: DiscoverResult) : LoadState
 }
 
-private enum class SendState { Idle, Sending, Sent, Failed }
-
 class DiscoverFragment : Fragment() {
 	override fun onCreateView(
 		inflater: LayoutInflater,
@@ -134,7 +131,6 @@ class DiscoverFragment : Fragment() {
 		val scope = rememberCoroutineScope()
 		var state by remember { mutableStateOf<LoadState>(LoadState.Loading) }
 		var selected by remember { mutableStateOf<DiscoverItem?>(null) }
-		var sendState by remember { mutableStateOf(SendState.Idle) }
 		var trailer by remember { mutableStateOf<DiscoverTrailer?>(null) }
 
 		// Only offer the button when TMDb has a trailer to stream
@@ -180,27 +176,6 @@ class DiscoverFragment : Fragment() {
 			} catch (err: Exception) {
 				Timber.w(err, "Could not load Discover")
 				LoadState.Failed
-			}
-		}
-
-		fun sendToPhone(item: DiscoverItem) {
-			sendState = SendState.Sending
-			scope.launch {
-				sendState = try {
-					api.requestOffMainThread(
-						method = HttpMethod.POST,
-						pathTemplate = "/Discover/SendToPhone",
-						queryParameters = mapOf(
-							"type" to item.type,
-							"tmdbId" to item.tmdbId,
-							"userId" to userRepository.currentUser.value?.id?.toString(),
-						),
-					)
-					SendState.Sent
-				} catch (err: Exception) {
-					Timber.w(err, "Could not send %s to the phone", item.name)
-					SendState.Failed
-				}
 			}
 		}
 
@@ -259,20 +234,15 @@ class DiscoverFragment : Fragment() {
 						)
 
 						is LoadState.Loaded -> DiscoverRows(s.result) { item ->
-							sendState = SendState.Idle
 							selected = item
 						}
 					}
 				}
 
 				val item = selected
-				val loaded = state as? LoadState.Loaded
 				if (item != null) {
 					DiscoverDetails(
 						item = item,
-						canSendToPhone = loaded?.result?.canSendToPhone == true,
-						sendState = sendState,
-						onSend = { sendToPhone(item) },
 						onPlayTrailer = trailer?.let { t -> { playTrailer(t) } },
 						onHide = { reason -> hide(item, reason) },
 						onClose = { selected = null },
@@ -384,9 +354,6 @@ private fun PosterCard(item: DiscoverItem, onClick: () -> Unit, modifier: Modifi
 @Composable
 private fun DiscoverDetails(
 	item: DiscoverItem,
-	canSendToPhone: Boolean,
-	sendState: SendState,
-	onSend: () -> Unit,
 	onPlayTrailer: (() -> Unit)?,
 	onHide: (reason: String) -> Unit,
 	onClose: () -> Unit,
@@ -452,45 +419,15 @@ private fun DiscoverDetails(
 					if (onPlayTrailer != null) {
 						Button(onClick = onPlayTrailer) { Text("Watch trailer") }
 					}
-					if (canSendToPhone) {
-						Button(
-							onClick = { if (sendState == SendState.Idle || sendState == SendState.Failed) onSend() },
-							modifier = Modifier.focusRequester(buttonFocus),
-						) {
-							Text(
-								when (sendState) {
-									SendState.Idle -> "Send to my phone"
-									SendState.Sending -> "Sending…"
-									SendState.Sent -> "Sent to your phone"
-									SendState.Failed -> "Try again"
-								}
-							)
-						}
-					}
 					Button(
 						onClick = onClose,
-						modifier = if (canSendToPhone) Modifier else Modifier.focusRequester(buttonFocus),
+						modifier = Modifier.focusRequester(buttonFocus),
 					) { Text("Back") }
 				}
 				Spacer(Modifier.height(12.dp))
 				Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 					Button(onClick = { onHide("Watched") }) { Text("Already watched") }
 					Button(onClick = { onHide("NotInterested") }) { Text("Not interested") }
-				}
-				when (sendState) {
-					SendState.Sent -> Text(
-						"Tap the notification on your phone to pick a download.",
-						fontSize = 14.sp,
-						modifier = Modifier.padding(top = 12.dp),
-					)
-
-					SendState.Failed -> Text(
-						"The notification could not be sent.",
-						fontSize = 14.sp,
-						modifier = Modifier.padding(top = 12.dp),
-					)
-
-					else -> Unit
 				}
 			}
 		}

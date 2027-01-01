@@ -48,6 +48,7 @@ public class KeyProcessor {
     public static final int MENU_INSTANT_MIX = 11;
     public static final int MENU_CLEAR_QUEUE = 12;
     public static final int MENU_TOGGLE_SHUFFLE = 13;
+    public static final int MENU_SCAN_FOR_NEW_FILES = 14;
 
     private final Lazy<MediaManager> mediaManager = KoinJavaComponent.<MediaManager>inject(MediaManager.class);
     private final Lazy<NavigationRepository> navigationRepository = KoinJavaComponent.<NavigationRepository>inject(NavigationRepository.class);
@@ -155,6 +156,12 @@ public class KeyProcessor {
                                 // generate a standard item menu
                                 createItemMenu(rowItem, item.getUserData(), activity);
                                 break;
+                            default:
+                                // folders and libraries have no standard menu, only the scan for administrators
+                                if (KeyProcessorHelperKt.canScanForNewFiles(activity, item)) {
+                                    createScanMenu(rowItem, activity);
+                                }
+                                break;
                         }
                         break;
                     case Person:
@@ -248,11 +255,22 @@ public class KeyProcessor {
                     menu.getMenu().add(0, MENU_MARK_FAVORITE, order++, activity.getString(R.string.lbl_add_favorite));
                 }
             }
+
+            if (KeyProcessorHelperKt.canScanForNewFiles(activity, item)) {
+                menu.getMenu().add(0, MENU_SCAN_FOR_NEW_FILES, order++, R.string.lbl_scan_for_new_files);
+            }
         }
 
         menu.setOnMenuItemClickListener(new KeyProcessorItemMenuClickListener(activity, rowItem));
         menu.show();
         return menu;
+    }
+
+    private void createScanMenu(BaseRowItem rowItem, FragmentActivity activity) {
+        PopupMenu menu = new PopupMenu(activity, activity.getCurrentFocus(), Gravity.END);
+        menu.getMenu().add(0, MENU_SCAN_FOR_NEW_FILES, 0, R.string.lbl_scan_for_new_files);
+        menu.setOnMenuItemClickListener(new KeyProcessorItemMenuClickListener(activity, rowItem));
+        menu.show();
     }
 
     private void createPlayMenu(BaseRowItem rowItem, boolean isMusic, FragmentActivity activity) {
@@ -337,6 +355,9 @@ public class KeyProcessor {
                     return true;
                 case MENU_CLEAR_QUEUE:
                     mediaManager.getValue().clearAudioQueue();
+                    return true;
+                case MENU_SCAN_FOR_NEW_FILES:
+                    KeyProcessorHelperKt.scanForNewFiles(activity, item.getId());
                     return true;
                 case MENU_INSTANT_MIX:
                     playbackHelper.getValue().playInstantMix(activity, item);
